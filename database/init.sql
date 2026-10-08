@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS public.employees (
     PRIMARY KEY (id)
 );
 
-CREATE TABLE IF NOT EXISTS public.sales (
+CREATE TABLE IF NOT EXISTS public.purchases (
     id SERIAL,
     customer_id INTEGER DEFAULT NULL REFERENCES public.customers (id) ON UPDATE CASCADE ON DELETE SET NULL,
     discount NUMERIC DEFAULT NULL,
@@ -81,11 +81,10 @@ CREATE TABLE IF NOT EXISTS public.sales (
     PRIMARY KEY (id)
 );
 
-CREATE TABLE IF NOT EXISTS public.sale_items (
+CREATE TABLE IF NOT EXISTS public.purchase_items (
     id SERIAL,
     album_id INTEGER NOT NULL REFERENCES public.albums (id) ON UPDATE CASCADE ON DELETE RESTRICT,
-    sale_id INTEGER NOT NULL REFERENCES public.sales (id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    purchase_id INTEGER NOT NULL REFERENCES public.purchases (id) ON UPDATE CASCADE ON DELETE RESTRICT,
     amount INTEGER NOT NULL,
-    total MONEY NOT NULL DEFAULT 0.00::MONEY,
     PRIMARY KEY (id)
 );
