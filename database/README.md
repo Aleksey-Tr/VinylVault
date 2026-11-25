@@ -12,6 +12,7 @@
 | `triggers.sql` | Проверки продажи, возврата и сохранности истории |
 | `procedures.sql` | Процедуры поступления, продажи и возврата |
 | `views.sql` | Каталог, отчёт продаж и сводка по покупателям |
+| `Dockerfile` | Образ PostgreSQL 18 с автоматической загрузкой схемы и учебных данных |
 | `drop_tables.sql` | Удаление таблиц VinylVault с данными и трёх представлений |
 | `prototype/` | Исходные SQL-файлы прототипа; не запускать с новой схемой |
 
@@ -19,6 +20,23 @@
 при ошибке с `ON_ERROR_STOP=1` подключение закрывается и изменения откатываются.
 Повторный запуск не предназначен для обновления существующей базы.
 Таблицы удаляются отдельным скриптом `drop_tables.sql` при его явном запуске.
+
+## Запуск в Docker
+
+Из корня проекта в PowerShell 7.2 или новее, при запущенном Docker Desktop:
+
+```powershell
+docker build -t vinylvault-db ./database
+$env:POSTGRES_PASSWORD = Read-Host 'Пароль PostgreSQL' -MaskInput
+docker run -d --name vinylvault-db -e POSTGRES_PASSWORD -p 127.0.0.1:5433:5432 -v vinylvault-data:/var/lib/postgresql vinylvault-db
+Remove-Item Env:\POSTGRES_PASSWORD
+```
+
+Для подключения с компьютера используйте `127.0.0.1:5433`, базу `vinylvault`,
+пользователя `postgres` и введённый пароль. Чтобы посмотреть ход запуска,
+выполните `docker logs vinylvault-db`. Данные хранятся в томе `vinylvault-data`.
+SQL загружается при первом запуске с пустым томом. Повторные запуски используют
+сохранённые данные.
 
 ## Запуск из PowerShell
 
