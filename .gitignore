@@ -1,0 +1,9 @@
+# Local test clusters, logs and database credentials
+work/
+.env
+.env.*
+!.env.example
+pgpass.conf
+__pycache__/
+*.py[cod]
+.venv/
