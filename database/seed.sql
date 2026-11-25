@@ -122,8 +122,8 @@ BEGIN
     VALUES (v_returned_item, v_seller, TIMESTAMPTZ '2026-11-22 11:00:00+10', 'Покупатель вернул экземпляр');
 
     -- Тот же экземпляр продан повторно за 1200 рублей, без регистрации покупателя.
-    INSERT INTO public.sales(employee_id, sold_at)
-    VALUES (v_seller, TIMESTAMPTZ '2026-11-23 14:00:00+10') RETURNING id INTO v_sale_2;
+    INSERT INTO public.sales(employee_id, sold_at, discount)
+    VALUES (v_seller, TIMESTAMPTZ '2026-11-23 14:00:00+10', 0) RETURNING id INTO v_sale_2;
     INSERT INTO public.sale_items(sale_id, copy_id, unit_price) VALUES (v_sale_2, v_copy_1, 1200);
 END;
 $$;

@@ -64,76 +64,24 @@ CREATE OR REPLACE PROCEDURE public.complete_sale(
 )
 LANGUAGE plpgsql
 AS $$
-DECLARE
-    v_customer_discount NUMERIC := 0;
-    v_discount NUMERIC;
-    v_copy RECORD;
-    v_found_count INTEGER := 0;
 BEGIN
-    IF p_inventory_codes IS NULL OR cardinality(p_inventory_codes) = 0 THEN
-        RAISE EXCEPTION 'Добавьте в чек хотя бы один экземпляр';
-    END IF;
-
-    IF EXISTS (
-        SELECT 1 FROM unnest(p_inventory_codes) AS codes(code)
-        WHERE code IS NULL OR btrim(code) = ''
-    ) THEN
-        RAISE EXCEPTION 'Инвентарный код не может быть пустым';
-    END IF;
-
-    IF EXISTS (
-        SELECT 1 FROM unnest(p_inventory_codes) AS codes(code)
-        GROUP BY code HAVING count(*) > 1
-    ) THEN
-        RAISE EXCEPTION 'В чеке не должно быть повторяющихся инвентарных кодов';
-    END IF;
-
-    IF NOT EXISTS (SELECT 1 FROM public.employees WHERE id = p_employee_id AND is_active) THEN
-        RAISE EXCEPTION 'Укажите действующего сотрудника';
-    END IF;
-
-    IF p_customer_id IS NOT NULL THEN
-        SELECT discount INTO v_customer_discount
-        FROM public.customers WHERE id = p_customer_id;
-
-        IF NOT FOUND THEN
-            RAISE EXCEPTION 'Покупатель с ID % не найден', p_customer_id;
-        END IF;
-    END IF;
-
-    v_discount := COALESCE(p_discount, v_customer_discount);
-    IF v_discount NOT BETWEEN 0 AND 30 THEN
-        RAISE EXCEPTION 'Скидка в чеке должна быть от 0 до 30 процентов';
-    END IF;
-
-    FOR v_copy IN
-        SELECT id, inventory_code, status
-        FROM public.copies
-        WHERE inventory_code = ANY (p_inventory_codes)
-        ORDER BY id
-        FOR UPDATE
-    LOOP
-        IF v_copy.status <> 'in_stock' THEN
-            RAISE EXCEPTION 'Экземпляр % недоступен для продажи', v_copy.inventory_code;
-        END IF;
-        v_found_count := v_found_count + 1;
-    END LOOP;
-
-    IF v_found_count <> cardinality(p_inventory_codes) THEN
-        RAISE EXCEPTION 'Один или несколько инвентарных кодов не найдены';
-    END IF;
+    PERFORM id
+    FROM public.copies
+    WHERE inventory_code = ANY (p_inventory_codes)
+    ORDER BY id
+    FOR UPDATE;
 
     INSERT INTO public.sales (employee_id, customer_id, sold_at, discount)
-    VALUES (p_employee_id, p_customer_id, clock_timestamp(), v_discount)
+    VALUES (p_employee_id, p_customer_id, clock_timestamp(), p_discount)
     RETURNING id INTO p_sale_id;
 
     INSERT INTO public.sale_items (sale_id, copy_id, unit_price)
-    SELECT p_sale_id, id, sale_price
-    FROM public.copies
-    WHERE inventory_code = ANY (p_inventory_codes);
+    SELECT p_sale_id, c.id, c.sale_price
+    FROM unnest(p_inventory_codes) AS codes(code)
+    LEFT JOIN public.copies AS c ON c.inventory_code = codes.code;
 
     UPDATE public.copies SET status = 'sold'
-    WHERE inventory_code = ANY (p_inventory_codes);
+    WHERE id IN (SELECT copy_id FROM public.sale_items WHERE sale_id = p_sale_id);
 END;
 $$;
 
@@ -148,30 +96,15 @@ LANGUAGE plpgsql
 AS $$
 DECLARE
     v_copy_id BIGINT;
-    v_status TEXT;
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM public.employees WHERE id = p_employee_id AND is_active) THEN
-        RAISE EXCEPTION 'Укажите действующего сотрудника';
-    END IF;
-
-    SELECT c.id, c.status, ROUND(si.unit_price * (1 - s.discount / 100), 2)
-    INTO v_copy_id, v_status, p_refund_amount
+    SELECT si.copy_id, ROUND(si.unit_price * (1 - s.discount / 100), 2)
+    INTO v_copy_id, p_refund_amount
     FROM public.sale_items AS si
     JOIN public.sales AS s ON s.id = si.sale_id
-    JOIN public.copies AS c ON c.id = si.copy_id
-    WHERE si.id = p_sale_item_id
-    FOR UPDATE OF c;
+    WHERE si.id = p_sale_item_id;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Позиция чека с ID % не найдена', p_sale_item_id;
-    END IF;
-
-    IF EXISTS (SELECT 1 FROM public.returns WHERE sale_item_id = p_sale_item_id) THEN
-        RAISE EXCEPTION 'По этой позиции уже оформлен возврат';
-    END IF;
-
-    IF v_status <> 'sold' THEN
-        RAISE EXCEPTION 'Вернуть на склад можно только проданный экземпляр';
     END IF;
 
     INSERT INTO public.returns (sale_item_id, employee_id, returned_at, reason)

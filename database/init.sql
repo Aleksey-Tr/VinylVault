@@ -185,7 +185,7 @@ CREATE TABLE public.sales (
     employee_id BIGINT NOT NULL REFERENCES public.employees (id) ON DELETE RESTRICT,
     customer_id BIGINT REFERENCES public.customers (id) ON DELETE RESTRICT,
     sold_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    discount NUMERIC(5, 2) NOT NULL DEFAULT 0 CHECK (discount BETWEEN 0 AND 30)
+    discount NUMERIC(5, 2) NOT NULL CHECK (discount BETWEEN 0 AND 30)
 );
 
 CREATE INDEX idx_sales_employee ON public.sales (employee_id);
