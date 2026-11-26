@@ -115,4 +115,61 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE PROCEDURE public.adjust_copy_prices(
+    p_inventory_codes TEXT[],
+    p_percent NUMERIC
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_copy RECORD;
+    v_copy_ids BIGINT[] := ARRAY[]::BIGINT[];
+BEGIN
+    IF array_ndims(p_inventory_codes) IS DISTINCT FROM 1 THEN
+        RAISE EXCEPTION 'Укажите непустой одномерный список инвентарных кодов';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM unnest(p_inventory_codes) AS codes(code)
+        WHERE code IS NULL OR btrim(code) = ''
+    ) THEN
+        RAISE EXCEPTION 'В списке есть пустой инвентарный код';
+    END IF;
+
+    IF cardinality(p_inventory_codes) <> (
+        SELECT count(DISTINCT code)
+        FROM unnest(p_inventory_codes) AS codes(code)
+    ) THEN
+        RAISE EXCEPTION 'Инвентарные коды в списке не должны повторяться';
+    END IF;
+
+    IF p_percent IS NULL OR p_percent <= -100 OR p_percent = 0
+       OR p_percent >= 'Infinity'::NUMERIC THEN
+        RAISE EXCEPTION 'Процент должен быть конечным, больше -100 и отличаться от нуля';
+    END IF;
+
+    FOR v_copy IN
+        SELECT id, inventory_code, status
+        FROM public.copies
+        WHERE inventory_code = ANY (p_inventory_codes)
+        ORDER BY id
+        FOR UPDATE
+    LOOP
+        IF v_copy.status <> 'in_stock' THEN
+            RAISE EXCEPTION 'Экземпляр % недоступен для переоценки', v_copy.inventory_code;
+        END IF;
+        v_copy_ids := array_append(v_copy_ids, v_copy.id);
+    END LOOP;
+
+    IF cardinality(v_copy_ids) <> cardinality(p_inventory_codes) THEN
+        RAISE EXCEPTION 'Один или несколько инвентарных кодов не найдены';
+    END IF;
+
+    UPDATE public.copies
+    SET sale_price = round(sale_price * (100 + p_percent) * 0.01, 2)
+    WHERE id = ANY (v_copy_ids);
+END;
+$$;
+
 COMMIT;
