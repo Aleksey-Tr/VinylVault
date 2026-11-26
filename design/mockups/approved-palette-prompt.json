@@ -1,0 +1,10 @@
+{
+  "tool": "Built-in image_gen",
+  "approvedReference": "palettes/02-milk-berry.png",
+  "prompt": "Use case ui-mockup palette edit. Two images supplied: image 1 is the EDIT TARGET; image 2 is the approved COLOR AND STYLE REFERENCE. Recolor image 1 to precisely match image 2. Preserve target composition, dimensions, ALL Russian text, data, controls, icon positions and information hierarchy. Do not copy catalogue content from image 2. Match the reference's DARK PLUM SIDEBAR (#392B3A) with ivory text/icons, muted plum-pink selected nav (#70415A), warm MILK workspace (#FAF7F2), warm white panels (#FFFDFA), dark plum text (#392B3A), muted secondary #786B73, fine warm grey borders #E5DCD8, BERRY PINK primary buttons (#A83267) with white text. Main active tab berry fill with white text as in reference. Outline action buttons berry text and border. Selected rows pale pink #F4E3E9. Convert teal informational badges into pale warm pink with dark plum text. Remove all teal/navy styling. Keep red delete icons subtle red and status colors semantic. The sidebar MUST REMAIN DARK PLUM, never light grey. Restrained pink accents, calm professional tool, same reference color balance. Do not change layout or add features. Full opaque desktop screenshot, no extra captions, no swatches.",
+  "targets": [
+    "02-sale.png",
+    "03-delivery.png",
+    "03-delivery-v2.png"
+  ]
+}
