@@ -13,6 +13,7 @@
 | `procedures.sql` | Процедуры поступления, продажи, возврата и переоценки |
 | `price_adjustment_demo.sql` | Демонстрация переоценки, фиксации и двух видов отката |
 | `views.sql` | Каталог, отчёт продаж и сводка по покупателям |
+| `audit.sql` | Журналы изменений данных и объектов базы |
 | `Dockerfile` | Образ PostgreSQL 18 с автоматической загрузкой схемы и учебных данных |
 | `drop_tables.sql` | Удаление таблиц VinylVault с данными и трёх представлений |
 | `prototype/` | Исходные SQL-файлы прототипа; не запускать с новой схемой |
@@ -52,6 +53,7 @@ $env:PGCLIENTENCODING = 'UTF8'
 & "$pgBin\psql.exe" -X -h localhost -p 5432 -U postgres -d vinylvault -v ON_ERROR_STOP=1 -f database/triggers.sql
 & "$pgBin\psql.exe" -X -h localhost -p 5432 -U postgres -d vinylvault -v ON_ERROR_STOP=1 -f database/procedures.sql
 & "$pgBin\psql.exe" -X -h localhost -p 5432 -U postgres -d vinylvault -v ON_ERROR_STOP=1 -f database/views.sql
+& "$pgBin\psql.exe" -X -h localhost -p 5432 -U postgres -d vinylvault -v ON_ERROR_STOP=1 -f database/audit.sql
 ```
 
 Каждую команду выполнять после успешного завершения предыдущей. Если база уже есть,
@@ -216,7 +218,30 @@ SELECT * FROM public.v_sales_report ORDER BY report_date, edition_id;
 SELECT * FROM public.v_customer_summary ORDER BY customer_id;
 ```
 
-## Что будет следующим шагом
+## Аудит
 
-Аудит, разграничение прав, резервное копирование и репликация
-также относятся к последующим итерациям.
+В существующей базе один раз выполните `database/audit.sql` от имени суперпользователя
+PostgreSQL. Это право требуется для создания событийных триггеров. При создании
+новой базы скрипт выполняется после схемы и учебных данных.
+
+- `audit.dml_log` хранит `INSERT`, `UPDATE` и `DELETE` по каждой затронутой строке
+  16 предметных таблиц. Старое и новое состояния хранятся в JSONB. Для `TRUNCATE`
+  создаётся одна запись на таблицу без снимков строк.
+- `audit.ddl_log` хранит создание, изменение и удаление объектов текущей базы,
+  включая удалённые зависимости. `original_drop` отмечает объект, с которого
+  началось удаление. Журнал хранит тип команды и имя объекта.
+
+Оба журнала фиксируют время и роль подключения (`session_user`). Записи
+сохраняются вместе с изменениями. `ROLLBACK` отменяет и операцию, и её запись
+в журнале. Доступ к схеме `audit` закрыт для `PUBLIC`.
+
+Просмотр последних записей от имени владельца журналов:
+
+```sql
+SELECT * FROM audit.dml_log ORDER BY id DESC LIMIT 20;
+SELECT * FROM audit.ddl_log ORDER BY id DESC LIMIT 20;
+```
+
+Существующий сценарий переоценки показывает работу DML-аудита. После его запуска
+в журнале останутся две записи об изменениях цен, которые сохранил `COMMIT`.
+`drop_tables.sql` сохраняет схему аудита и журналы.
