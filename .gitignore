@@ -7,3 +7,5 @@ pgpass.conf
 __pycache__/
 *.py[cod]
 .venv/
+.vv-*
+.superpowers/

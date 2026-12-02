@@ -95,7 +95,8 @@ CREATE TABLE public.employees (
     position VARCHAR(64) NOT NULL CHECK (btrim(position) <> ''),
     hire_date DATE NOT NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    login VARCHAR(63) UNIQUE CHECK (btrim(login) <> '')
+    login VARCHAR(63) UNIQUE CHECK (btrim(login) <> ''),
+    password_hash TEXT
 );
 
 CREATE TABLE public.customers (
@@ -256,7 +257,8 @@ COMMENT ON COLUMN public.copies.sleeve_condition IS 'NULL означает от�
 
 COMMENT ON COLUMN public.copies.status IS 'in_stock — на складе; sold — продан; withdrawn — снят с продажи';
 
-COMMENT ON COLUMN public.employees.login IS 'Необязательное имя роли PostgreSQL, без пароля';
+COMMENT ON COLUMN public.employees.login IS 'Необязательное имя роли PostgreSQL для входа в приложение';
+COMMENT ON COLUMN public.employees.password_hash IS 'Хеш bcrypt для проверки входа в приложение';
 
 COMMENT ON COLUMN public.sale_items.unit_price IS 'Историческая цена до скидки; не зависит от текущей copies.sale_price';
 
